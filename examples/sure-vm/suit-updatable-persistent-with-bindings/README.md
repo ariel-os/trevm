@@ -17,7 +17,7 @@ The commands in this example require:
 
 ## How to run
 
-All commands below are intended to be run from the example root directory.
+All commands below are intended to be run from this example's root directory.
 
 Run the ESP:
 
@@ -28,7 +28,7 @@ CONFIG_WIFI_NETWORK=... CONFIG_WIFI_PASSWORD=... laze build -b espressif-esp32-c
 Build the update payload:
 
 ```sh
-cargo +nightly -Z script ../../precompile_wasm.rs --path ../../payloads/async-bindings/Cargo.toml --config ../../payloads/.cargo/config.toml -o payload.cwasm --fuel
+cargo +nightly -Z script ../../../precompile_wasm.rs --path ../../../payloads/async-bindings/Cargo.toml --config ../../../payloads/.cargo/config.toml -o payload.cwasm --fuel
 ```
 
 
