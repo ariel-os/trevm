@@ -19,13 +19,6 @@ jobs:
           # The pinned nightly of Ariel OS v0.6.0
           toolchain: nightly-2026-04-28
           components: rust-src
-        # This is needed for the .cargo/config.toml's include directive to work
-        # In real application this file would come from the ariel os repo that
-        # laze copies locally.
-      - name: Create dummy cargo config
-        run: |
-          mkdir -p build/imports/ariel-os
-          touch build/imports/ariel-os/ariel-os-cargo.toml
 
       - name: Install wasm-tools
         uses: taiki-e/install-action@74e87cbfa15a59692b158178d8905a61bf6fca95 # v2
