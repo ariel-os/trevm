@@ -4,8 +4,8 @@ mod coap_traits;
 
 mod coap_server_guest;
 
-pub mod sanbdox;
+pub mod sandbox;
 
-pub use sanbdox::Sandbox;
+pub use sandbox::Sandbox;
 
 pub use coap_server_guest::*;
