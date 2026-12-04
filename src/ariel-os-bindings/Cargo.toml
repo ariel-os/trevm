@@ -28,7 +28,7 @@ udp = ["ariel-os-embassy/net", "ariel-os-embassy/udp", "dep:embassy-futures"]
 time = ["ariel-os-embassy/time", "async"]
 log = ["dep:ariel-os-log"]
 async = ["wasmtime/async"]
-gpio = ["dep:ariel-os-hal"]
+gpio = ["dep:ariel-os-hal", "ariel-os-hal/external-interrupts", "async"]
 sensors = [
   "dep:ariel-os-sensors",
   "dep:ariel-os-sensors-registry",
