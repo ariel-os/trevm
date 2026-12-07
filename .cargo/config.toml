@@ -1,1 +1,3 @@
-include = ["../build/imports/ariel-os/ariel-os-cargo.toml"]
+include = [
+    { path = "../build/imports/ariel-os/ariel-os-cargo.toml", optional = true },
+]
