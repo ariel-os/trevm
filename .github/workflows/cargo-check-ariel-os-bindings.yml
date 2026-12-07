@@ -1,0 +1,41 @@
+name: Cargo check ariel-os-bindings with features
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Checkout Ariel OS
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          repository: ariel-os/ariel-os
+          ref: v0.6.0
+          path: build/imports/ariel-os
+          fetch-depth: 1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo check ariel-os-bindings
+        run: |
+          # check all async-incompatible features
+          cargo check \
+            -p ariel-os-bindings \
+            --lib \
+            --features 'log,udp,ariel-os-embassy/ipv4' # selecting a network protocol is required for `ariel-os-bindings`' `udp` feature, this is normally done by laze
+
+          # check all async-compatible features
+          cargo check \
+            -p ariel-os-bindings \
+            --lib \
+            --features 'log,rng,time,gpio,sensors-async' \
+            --locked
