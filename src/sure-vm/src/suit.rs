@@ -1,4 +1,4 @@
-use core::{cell::RefCell, net::SocketAddr, str::FromStr};
+use core::{cell::RefCell, net::SocketAddr, str::FromStr as _};
 
 use alloc::vec::Vec;
 use ariel_os_embassy::api::time::Duration;
@@ -16,10 +16,12 @@ use cose_nostd::{
 pub const MAX_CAPSULE_SIZE: usize = 100 * 1024;
 const STAGING_SLOT: u64 = 1;
 
+#[must_use]
 pub fn suit_vendor_id() -> Uuid {
     Uuid::new_v5(&Uuid::NAMESPACE_DNS, "example.com".as_bytes())
 }
 
+#[must_use]
 pub fn suit_class_id() -> Uuid {
     Uuid::new_v5(&suit_vendor_id(), "trevm-suit-updatable-demo".as_bytes())
 }
@@ -47,6 +49,8 @@ where
     for<'a> F: AsyncFnOnce(SocketAddr, &'a str, usize, Duration) -> Result<Vec<u8>, E> + Copy,
 {
     type ReadWriteBufferSize = generic_array::typenum::U512;
+
+    #[allow(clippy::unused_async_trait_impl)]
     async fn match_vendor_id(
         &self,
         uuid: Uuid,
@@ -56,6 +60,7 @@ where
         Ok(ok)
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn match_class_id(
         &self,
         uuid: Uuid,
@@ -65,6 +70,7 @@ where
         Ok(ok)
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn match_component_slot(
         &self,
         _component: &dress_up::component::Component<'_>,
@@ -74,6 +80,7 @@ where
         Ok(ok)
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn component_capacity(
         &self,
         _component: &dress_up::component::Component<'_>,
@@ -81,6 +88,7 @@ where
         Ok(MAX_CAPSULE_SIZE)
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn component_size(
         &self,
         _component: &dress_up::component::Component<'_>,
@@ -88,6 +96,7 @@ where
         Ok(self.staging.borrow().len())
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn component_read(
         &self,
         _component: &dress_up::component::Component<'_>,
@@ -112,6 +121,7 @@ where
         Ok(())
     }
 
+    #[allow(clippy::unused_async_trait_impl)]
     async fn component_write(
         &self,
         _component: &dress_up::component::Component<'_>,
@@ -156,6 +166,12 @@ where
     }
 }
 
+/// Build the manifest and authenticate it.
+///
+/// # Errors
+///
+/// * When dress-up fails to parse the incoming CBOR.
+/// * When verifying the cose signature does not succeed.
 pub fn build_and_authenticate_manifest<'a>(
     envelope_bytes: &'a impl AsRef<[u8]>,
     pub_key: &[u8],
@@ -178,6 +194,12 @@ pub fn build_and_authenticate_manifest<'a>(
     Ok((manifest, sequence_number))
 }
 
+/// Fetch the payload and verify the update by executing the manifest.
+///
+/// # Errors
+///
+/// * When dress-up fails at parsing the manifest
+/// * When the [`AsyncOperatingHooks`] implementation of [`TrevmSuitHooks`] fails.
 pub async fn fetch_and_verify_update<E>(
     manifest: Manifest<'_, Authenticated>,
     f: impl AsyncFn(SocketAddr, &str, usize, Duration) -> Result<Vec<u8>, E> + Copy,
@@ -205,13 +227,14 @@ fn verify_cose_signature(
 ) -> Result<bool, dress_up::error::Error> {
     // Expected SEC1 uncompressed form (as in the const above):
     // 0x04 || x[32] || y[32]
+    #[allow(clippy::indexing_slicing, reason = "len is checked before")]
     if pub_key.len() != 65 || pub_key[0] != 0x04 {
         error!("P-256 public key is not uncompressed SEC1 format");
         return Err(dress_up::error::Error::AuthenticationFailure);
     }
 
-    let x = &pub_key[1..33];
-    let y = &pub_key[33..65];
+    #[allow(clippy::indexing_slicing, reason = "len is checked before")]
+    let (x, y) = (&pub_key[1..33], &pub_key[33..65]);
 
     let mut key_buf = [0u8; 128];
 
@@ -228,7 +251,7 @@ fn verify_cose_signature(
         .and_then(|b| b.add_param(key_labels::ec::CRV, EllipticCurve::P256))
         .and_then(|b| b.add_param_bytes(key_labels::ec::X, x))
         .and_then(|b| b.add_param_bytes(key_labels::ec::Y, y))
-        .and_then(|b| b.build())
+        .and_then(cose_nostd::key::CoseKeyBuilder::build)
         .map_err(|e| {
             error!(
                 "[SUIT] failed to build COSE verification key: {:?}",
@@ -243,7 +266,7 @@ fn verify_cose_signature(
     })?;
 
     match verifier.verify_detached(detached_payload, &verification_key, None, None) {
-        Ok(_) => Ok(true),
+        Ok(()) => Ok(true),
         Err(e) => {
             error!(
                 "[SUIT] COSE_Sign1 verification failed: {:?}",

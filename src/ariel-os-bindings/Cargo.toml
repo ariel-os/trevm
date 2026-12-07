@@ -36,5 +36,6 @@ sensors = [
 ]
 sensors-async = ["async", "sensors", "dep:ariel-os-log"]
 
+defmt = ["ariel-os-sensors?/defmt", "ariel-os-log?/defmt"]
 [lints]
 workspace = true

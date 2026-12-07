@@ -1,4 +1,4 @@
-use core::fmt::{Debug, Write};
+use core::fmt::{Debug, Write as _};
 use core::marker::PhantomData;
 
 extern crate alloc;
@@ -11,12 +11,12 @@ use ariel_os_log::info;
 use coap_handler::{Handler, Reporting};
 
 use coap_handler_implementations::helpers::block2_write;
-use coap_handler_implementations::{HandlerBuilder, SimpleRendered};
+use coap_handler_implementations::{HandlerBuilder as _, SimpleRendered};
 
-use coap_message::MessageOption;
+use coap_message::MessageOption as _;
 
 use coap_message_utils::Error as CoAPError;
-use coap_message_utils::OptionsExt;
+use coap_message_utils::OptionsExt as _;
 use coap_message_utils::option_value::Block2RequestData;
 
 use wasmtime::component::{Component, Linker};
@@ -29,7 +29,7 @@ enum SandboxError {
     NotFound,
 }
 
-/// A Sandbox that instantiates, runs and then deletes simple wasm capsules
+/// A Sandbox that instantiates, runs and then deletes simple wasm capsules.
 pub struct Sandbox<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> {
     instances: BTreeMap<String, (Store<T>, G)>,
     engine: &'a Engine,
@@ -38,7 +38,8 @@ pub struct Sandbox<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>
 }
 
 impl<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Sandbox<'a, T, R, G> {
-    /// Creates a Sandbox using the provided engine
+    /// Creates a Sandbox using the provided engine.
+    #[must_use]
     pub fn new(engine: &'a Engine) -> Self {
         Self {
             engine,
@@ -48,7 +49,7 @@ impl<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Sandbox<'a, 
         }
     }
 
-    /// Looks up a capsule and executes it and returns the result
+    /// Looks up a capsule and executes it and returns the result.
     fn execute_capsule(&mut self, uri_path: &str) -> Result<R, SandboxError> {
         if let Some((store, instance)) = self.instances.get_mut(uri_path) {
             instance.run(store).map_err(|_| SandboxError::WebAssembly)
@@ -57,16 +58,22 @@ impl<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Sandbox<'a, 
         }
     }
 
-    /// Instantiates a capsule at the given path from the already present bytecode
+    /// Instantiates a capsule at the given path from the already present bytecode.
     ///
     /// # Safety
     ///
     /// The requirements of [`wasmtime::Component::deserialize`] apply. (Paraphrasing: This needs
     /// to be wasmtime prepared code; arbitrary data may execute arbitrary code).
+    ///
+    /// # Errors
+    ///
+    /// * When [`Component::deserialize_raw`] fails. Such as when fed malformed precompiled webassembly.
+    /// * When component instantiation fails.
+    #[allow(unsafe_code)]
     unsafe fn instantiate_capsule(&mut self, uri_path: String) -> Result<(), SandboxError> {
+        let mut store = Store::new(self.engine, T::default());
         // SAFETY:
         // * The requirement on code content is forwarded.
-        let mut store = Store::new(self.engine, T::default());
         let comp = unsafe {
             Component::deserialize(self.engine, self.last_received_vector.as_slice())
                 .map_err(|_| SandboxError::WebAssembly)?
@@ -103,7 +110,7 @@ impl<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Sandbox<'a, 
         if offset == 0 {
             // Remove the instance if there is one to avoid unecessary RAM usage
             let _ = self.instances.remove(&uri_path);
-            self.last_received_vector.clear()
+            self.last_received_vector.clear();
         }
 
         // If we had any of the content signed, we'd have to take care not to let any of
@@ -143,10 +150,11 @@ impl<'a, T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Sandbox<'a, 
             // Transfer is done, instantiate the capsule and return
             // SAFETY:
             // * We trust our authenticated users
+            #[allow(unsafe_code)]
             match unsafe { self.instantiate_capsule(uri_path) } {
                 Err(SandboxError::WebAssembly) => return Err(CoAPError::bad_request()),
                 Err(_) => unreachable!(),
-                Ok(_) => {
+                Ok(()) => {
                     info!(
                         "Instantiated capsule based on program of {} bytes.",
                         self.last_received_vector.len()
@@ -250,7 +258,7 @@ impl<T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Handler for Sand
         response: &mut M,
         request: Self::RequestData,
     ) -> Result<(), Self::BuildResponseError<M>> {
-        use coap_message::{Code, OptionNumber};
+        use coap_message::{Code as _, OptionNumber as _};
 
         let (block1, code, block2_and_path) = request;
 
@@ -273,7 +281,7 @@ impl<T: 'static + Default, R: Debug, G: EphemeralCapsule<T, R>> Handler for Sand
                 Ok(r) => Ok(r),
             }?;
             block2_write(block2, response, |w| {
-                write!(w, "{:?}", result).map_err(|_| CoAPError::internal_server_error())
+                write!(w, "{result:?}").map_err(|_| CoAPError::internal_server_error())
             })?;
         }
         Ok(())

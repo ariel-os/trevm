@@ -1,0 +1,66 @@
+name: Format and run clippy on the repo
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  clippy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout Ariel OS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ariel-os/ariel-os
+          ref: v0.6.0
+          path: build/imports/ariel-os
+          fetch-depth: 1
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Run clippy without async
+        run: |
+          # Run with the log facade.
+          # Selecting a network protocol is required for `ariel-os-bindings`' `udp` feature.
+          # This is normally done through laze.
+          cargo clippy \
+            --locked \
+            --no-deps \
+            -p ariel-os-bindings \
+            -p trevm \
+            -p sure-vm \
+            --lib \
+            --features 'log,udp,rng,sensors,ariel-os-log/log,ariel-os-embassy/ipv4' \
+            -- --deny warnings
+
+      - name: Run clippy with async
+        run: |
+          # Run with the defmt facade.
+          cargo clippy \
+            --locked \
+            --no-deps \
+            -p ariel-os-bindings \
+            -p trevm \
+            -p sure-vm \
+            --lib \
+            --features 'defmt,log,ariel-os-log/defmt,rng,time,gpio,sensors-async' \
+            -- --deny warnings
+
+  lint-rustfmt:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: rustfmt
+        run: cargo fmt --check --all

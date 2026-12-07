@@ -32,7 +32,9 @@ pub struct ArielUDPHost {
 }
 
 impl ArielUDPHost {
-    pub unsafe fn initialize_socket(
+    #[allow(unsafe_code)]
+    /// Initialize an [`UdpSocket`].
+    pub fn initialize_socket(
         &mut self,
         stack: ariel_os_embassy::NetworkStack,
         rx_meta: &mut [PacketMetadata],
@@ -41,9 +43,15 @@ impl ArielUDPHost {
         tx_buffer: &mut [u8],
     ) {
         let buff_size = tx_buffer.len();
+
+        // SAFETY: the buffers all live at least as long as the struct and are used exclusively
+        // by the struct thanks to the mutable ref.
         let rx_meta: &'static mut [PacketMetadata] = unsafe { mem::transmute(rx_meta) };
+        // SAFETY: See above.
         let rx_buffer: &'static mut [u8] = unsafe { mem::transmute(rx_buffer) };
+        // SAFETY: See above.
         let tx_meta: &'static mut [PacketMetadata] = unsafe { mem::transmute(tx_meta) };
+        // SAFETY: See above.
         let tx_buffer: &'static mut [u8] = unsafe { mem::transmute(tx_buffer) };
 
         let socket = UdpSocket::new(stack, rx_meta, rx_buffer, tx_meta, tx_buffer);
@@ -94,8 +102,11 @@ impl From<IpAddress> for gen_udp::IpAddr {
             //         udp::Ipv6Addr::from_segments(segments)
             //     )
             // },
-            #[allow(unreachable_patterns, reason = "Conditional compilation")]
-            _ => unreachable!(),
+            #[allow(
+                unreachable_patterns,
+                reason = "Reject Ipv6 when the feature is enabled upstream"
+            )]
+            _ => unimplemented!(),
         }
     }
 }
@@ -112,8 +123,8 @@ impl From<gen_udp::IpAddr> for IpAddress {
             //     let udp::Ipv6Addr { a, b, c, d, e, f, g, h } = ipaddr;
             //     Self::v6(a, b, c, d, e, f, g, h)
             // },
-            #[allow(unreachable_patterns, reason = "Conditional compilation")]
-            _ => unreachable!(),
+            #[allow(clippy::match_wildcard_for_single_variants)]
+            gen_udp::IpAddr::V6(_) => unimplemented!("Support for Ipv6 is unimplemented right now"),
         }
     }
 }
@@ -153,50 +164,43 @@ impl From<gen_udp::UdpMetadata> for UdpMetadata {
 
 impl HostUdpSocket for ArielUDPHost {
     fn bind(&mut self, port: u16) -> Result<(), ()> {
-        match self.socket.as_mut() {
-            Some(socket) => socket.bind(port).map_err(|_| ()),
-            None => {
-                info!("Unintialized Socket");
-                Err(())
-            }
+        if let Some(socket) = self.socket.as_mut() {
+            socket.bind(port).map_err(|_| ())
+        } else {
+            info!("Unintialized Socket");
+            Err(())
         }
     }
 
     fn send(&mut self, data: Vec<u8>, endpoint: gen_udp::UdpMetadata) -> Result<(), ()> {
-        match self.socket.as_ref() {
-            Some(socket) => {
-                let endpoint = UdpMetadata::from(endpoint);
-                info!("Sending some data to {:?}", endpoint);
-                block_on(socket.send_to(&data, endpoint)).map_err(|_| ())
-            }
-            None => {
-                info!("Unintialized Socket");
-                Err(())
-            }
+        if let Some(socket) = self.socket.as_ref() {
+            let endpoint = UdpMetadata::from(endpoint);
+            info!("Sending some data to {:?}", endpoint);
+            block_on(socket.send_to(&data, endpoint)).map_err(|_| ())
+        } else {
+            info!("Unintialized Socket");
+            Err(())
         }
     }
 
     fn try_recv(&mut self) -> Result<Option<(Vec<u8>, gen_udp::UdpMetadata)>, ()> {
-        match self.socket.as_ref() {
-            Some(socket) => {
-                if !socket.may_recv() {
-                    return Ok(None);
-                }
-                let mut buf: Vec<u8> = core::iter::repeat_n(0, self.buffer_size).collect();
-                match block_on(socket.recv_from(&mut buf)) {
-                    Err(_) => Err(()),
-                    Ok((0, _)) => Ok(None),
-                    Ok((n, endpoint)) => {
-                        info!("Received some data from {:?}", endpoint);
-                        buf.truncate(n);
-                        Ok(Some((buf, endpoint.into())))
-                    }
+        if let Some(socket) = self.socket.as_ref() {
+            if !socket.may_recv() {
+                return Ok(None);
+            }
+            let mut buf: Vec<u8> = core::iter::repeat_n(0, self.buffer_size).collect();
+            match block_on(socket.recv_from(&mut buf)) {
+                Err(_) => Err(()),
+                Ok((0, _)) => Ok(None),
+                Ok((n, endpoint)) => {
+                    info!("Received some data from {:?}", endpoint);
+                    buf.truncate(n);
+                    Ok(Some((buf, endpoint.into())))
                 }
             }
-            None => {
-                info!("Unintialized Socket");
-                Err(())
-            }
+        } else {
+            info!("Unintialized Socket");
+            Err(())
         }
     }
 
@@ -243,7 +247,7 @@ impl HostUdpSocket for ArielOSHost {
 }
 
 impl ArielOSHost {
-    pub unsafe fn initialize_socket(
+    pub fn initialize_socket(
         &mut self,
         stack: ariel_os_embassy::NetworkStack,
         rx_meta: &mut [ariel_os_embassy::reexports::embassy_net::udp::PacketMetadata],
@@ -251,9 +255,7 @@ impl ArielOSHost {
         tx_meta: &mut [ariel_os_embassy::reexports::embassy_net::udp::PacketMetadata],
         tx_buffer: &mut [u8],
     ) {
-        unsafe {
-            self.udp_host
-                .initialize_socket(stack, rx_meta, rx_buffer, tx_meta, tx_buffer)
-        };
+        self.udp_host
+            .initialize_socket(stack, rx_meta, rx_buffer, tx_meta, tx_buffer);
     }
 }
