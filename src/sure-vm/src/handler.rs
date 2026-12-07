@@ -6,11 +6,13 @@ use alloc::vec::Vec;
 use ariel_os_log::{Debug2Format, info};
 
 use coap_handler::{Attribute, Handler, Record, Reporting};
-use coap_message::{Code, MessageOption, OptionNumber};
-use coap_message_utils::{Error as CoapError, OptionsExt};
+use coap_message::{Code as _, MessageOption as _, OptionNumber as _};
+use coap_message_utils::{Error as CoapError, OptionsExt as _};
 use trevm::{CanInstantiate, PersistentCapsule};
 
-use coap_handler_implementations::{HandlerBuilder, ReportingHandlerBuilder, new_dispatcher};
+use coap_handler_implementations::{
+    HandlerBuilder as _, ReportingHandlerBuilder as _, new_dispatcher,
+};
 use coap_message_implementations::inmemory_write::GenericMessage;
 
 use coap_numbers::option::{BLOCK1, URI_PATH};
@@ -28,7 +30,7 @@ pub enum Slot {
     RollBack,
 }
 
-/// A persistent that can also be update by sending PUT request with no path
+/// A persistent that can also be update by sending PUT request with no path.
 pub struct SuitUpdatablePersistentCapsule<'w, T: 'static + Default, G, M: RawMutex + 'static> {
     instance: Option<(Store<T>, G)>,
     main_payload: Vec<u8>,
@@ -92,6 +94,13 @@ impl<T: 'static + Default, G: CanInstantiate<T> + PersistentCapsule<T>, M: RawMu
         let mut new_store = Store::new(self.engine, T::default());
 
         let wasm = new_payload;
+
+        // SAFETY:
+        // * The requirement on code content is assumed to hold because we trust the authenticated user
+        //   supplying the manifest.
+        // * The requirement on code lifetime is ensured by the type's unsafe invariant that the
+        //   program is not mutated while running.
+        #[allow(unsafe_code)]
         let component = unsafe { Component::deserialize_raw(self.engine, wasm.as_slice().into()) }
             .map_err(|e| {
                 info!("Could not instantiate capsule: {:?}", Debug2Format(&e));
@@ -114,7 +123,7 @@ impl<T: 'static + Default, G: CanInstantiate<T> + PersistentCapsule<T>, M: RawMu
 
         self.paths = new_instance
             .report_resources(&mut new_store)
-            .map_err(|e| e.into())?
+            .map_err(core::convert::Into::into)?
             .into_iter()
             .map(StringRecord)
             .collect();
@@ -179,7 +188,7 @@ impl<T: 'static + Default, G: PersistentCapsule<T> + CanInstantiate<T>, M: RawMu
     Handler for SuitUpdatablePersistentCapsule<'_, T, G, M>
 {
     /// When receiving SUIT manifest, you need the block1 option and the code,
-    /// When receiving other request, the capsule returns Vec<u8> and the code directly
+    /// When receiving other request, the capsule returns Vec<u8> and the code directly.
     type RequestData = (Option<u32>, Option<Vec<u8>>, u8);
 
     type ExtractRequestError = coap_message_utils::Error;
@@ -261,10 +270,14 @@ impl<T: 'static + Default, G: PersistentCapsule<T> + CanInstantiate<T>, M: RawMu
                     reencoded.set_from_message2(request).unwrap();
                     let incoming_len = reencoded.finish();
 
+                    #[allow(
+                        clippy::cast_possible_truncation,
+                        reason = "incoming_len is necessarily < 1280, hence less than u32::MAX"
+                    )]
                     instance
                         .coap_run(store, incoming_code, incoming_len as u32, buffer)
                         .map(|(code, message)| (None, Some(message), code))
-                        .map_err(|e| e.into())
+                        .map_err(core::convert::Into::into)
                 }
                 None => Err(CoapError::service_unavailable()),
             }
@@ -354,10 +367,10 @@ impl<T: 'static + Default, G: PersistentCapsule<T> + CanInstantiate<T>, M: RawMu
     }
 }
 
-/// FIXME: use trait function when the WithSortedOptions bound situation is fixed
+// FIXME: use trait function when the WithSortedOptions bound situation is fixed
 mod disable_sort_options_bound {
-    use coap_message::MessageOption;
-    use coap_message::{Code, OptionNumber};
+    use coap_message::MessageOption as _;
+    use coap_message::{Code as _, OptionNumber as _};
 
     pub trait AbleToBeSetFromMessage: coap_message::MinimalWritableMessage {
         fn set_from_message2<M>(&mut self, msg: &M) -> Result<(), Self::UnionError>
@@ -377,4 +390,4 @@ mod disable_sort_options_bound {
     impl<T: coap_message::MinimalWritableMessage> AbleToBeSetFromMessage for T {}
 }
 
-use disable_sort_options_bound::AbleToBeSetFromMessage;
+use disable_sort_options_bound::AbleToBeSetFromMessage as _;
