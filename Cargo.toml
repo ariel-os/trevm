@@ -38,7 +38,7 @@ trevm = { path = "src/trevm" }
 
 trouble-host = { version = "0.5.0" }
 
-wasmtime = { version = "48", default-features = false }
+wasmtime = { version = "=48.0.10", default-features = false }
 
 [workspace.lints.rust]
 # rustc lints are documented here: https://doc.rust-lang.org/rustc/lints/listing/index.html
