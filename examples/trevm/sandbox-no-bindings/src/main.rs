@@ -18,7 +18,7 @@ use trevm::{CanInstantiate, EphemeralCapsule};
 
 use ariel_os_bindings::wasm::ArielOSHost;
 
-use trevm::sanbdox::Sandbox;
+use trevm::sandbox::Sandbox;
 bindgen!({
     world: "example-sandbox-no-bindings",
     path: "../../../wit/",

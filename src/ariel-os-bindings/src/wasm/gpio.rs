@@ -1,5 +1,3 @@
-extern crate alloc;
-
 use super::ArielOSHost;
 use ariel_os_hal::gpio::{IntEnabledInput, Output};
 
@@ -23,13 +21,18 @@ pub(crate) struct ArielGpioHost {
 
 impl Host for ArielGpioHost {
     fn toggle_led(&mut self) -> Result<(), ()> {
-        self.led.as_mut().map(|led| led.toggle()).ok_or(())
+        self.led
+            .as_mut()
+            .map(ariel_os_hal::gpio::Output::toggle)
+            .ok_or(())
     }
 
     async fn wait_for_button_low(&mut self) -> Result<(), ()> {
-        match self.button.as_mut() {
-            Some(b) => Ok(b.wait_for_low().await),
-            None => Err(()),
+        if let Some(b) = self.button.as_mut() {
+            let _: () = b.wait_for_low().await;
+            Ok(())
+        } else {
+            Err(())
         }
     }
 }

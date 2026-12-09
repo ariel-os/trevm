@@ -56,7 +56,7 @@ pub struct WasmHandler<T: 'static, G> {
 
 pub struct WasmHandlerWrapped<'w, T: 'static, G>(pub &'w core::cell::RefCell<WasmHandler<T, G>>);
 
-impl<'w, T: 'static, G> Clone for WasmHandlerWrapped<'w, T, G> {
+impl<T: 'static, G> Clone for WasmHandlerWrapped<'_, T, G> {
     fn clone(&self) -> Self {
         Self(self.0)
     }
@@ -72,12 +72,17 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     }
 
     /// Start running a CoAP server from 'static code (which is typically shipped with the firmware
-    /// and resides in flash)
+    /// and resides in flash).
     ///
     /// # Safety
     ///
     /// The requirements of [`wasmtime::Component::deserialize`] apply. (Paraphrasing: This needs
     /// to be wasmtime prepared code; arbitrary data may execute arbitrary code).
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::start_ff_raw`].
+    #[allow(unsafe_code)]
     pub unsafe fn start_ff_from_static<R>(
         &mut self,
         wasm: &'static [u8],
@@ -94,12 +99,16 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     }
 
     /// Start running a CoAP server from 'static code (which is typically shipped with the firmware
-    /// and resides in flash)
+    /// and resides in flash).
     ///
     /// # Safety
     ///
     /// The requirements of [`wasmtime::Component::deserialize`] apply. (Paraphrasing: This needs
     /// to be wasmtime prepared code; arbitrary data may execute arbitrary code).
+    ///
+    /// # Errors
+    /// See [`Self::start_raw`].
+    #[allow(unsafe_code)]
     pub unsafe fn start_from_static(
         &mut self,
         wasm: &'static [u8],
@@ -120,6 +129,10 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     ///
     /// The requirements of [`wasmtime::Component::deserialize`] apply. (Paraphrasing: This needs
     /// to be wasmtime prepared code; arbitrary data may execute arbitrary code).
+    ///
+    /// # Errors
+    /// See [`Self::start_raw`].
+    #[allow(unsafe_code)]
     pub unsafe fn start_from_dynamic(&mut self, engine: &wasmtime::Engine) -> wasmtime::Result<()>
     where
         G: PersistentCapsule<T>,
@@ -131,12 +144,16 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
         unsafe { self.start_raw(self.program.as_slice().into(), engine) }
     }
 
-    /// Start running a CoAP server from data that has been prepared in `.program`.
+    /// Start running an ephemeral from data that has been prepared in `.program`.
     ///
     /// # Safety
     ///
     /// The requirements of [`wasmtime::Component::deserialize`] apply. (Paraphrasing: This needs
     /// to be wasmtime prepared code; arbitrary data may execute arbitrary code).
+    ///
+    /// # Errors
+    /// See [`Self::start_ff_raw`].
+    #[allow(unsafe_code)]
     pub unsafe fn start_ff_from_dynamic<R>(
         &mut self,
         engine: &wasmtime::Engine,
@@ -152,7 +169,7 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
         unsafe { self.start_ff_raw(self.program.as_slice().into(), engine) }
     }
 
-    /// Starts running a CoAP server from a provided instance.
+    /// Starts running a provided ephemeral capsule.
     ///
     /// This expects `self.state` to be currently taken.
     ///
@@ -161,6 +178,16 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     /// The requirements of [`wasmtime::Component::deserialize_raw`] apply. (Paraphrasing: This
     /// needs to be wasmtime prepared code; arbitrary data may execute arbitrary code, and the
     /// program code must outlive any use of the returned instance).
+    ///
+    /// # Errors
+    ///
+    /// * When [`Component::deserialize_raw`] fails. Such as when fed malformed precompiled webassembly.
+    /// * When component instantiation fails.
+    ///
+    /// # Panics
+    ///
+    /// * When called from a running state.
+    #[allow(unsafe_code)]
     pub unsafe fn start_ff_raw<R>(
         &mut self,
         wasm: core::ptr::NonNull<[u8]>,
@@ -178,6 +205,10 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
         };
 
         let mut store = Store::new(engine, store_data);
+        // SAFETY:
+        // * The requirement on code content is forwarded.
+        // * The requirement on code lifetime is satisfied by the type's unsafe invariant that
+        //   program is not mutated while running.
         let component = unsafe { Component::deserialize_raw(engine, wasm)? };
         let mut linker = Linker::<T>::new(engine);
         let mut instance = G::instantiate(&mut linker, &mut store, component)?;
@@ -198,6 +229,17 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     /// The requirements of [`wasmtime::Component::deserialize_raw`] apply. (Paraphrasing: This
     /// needs to be wasmtime prepared code; arbitrary data may execute arbitrary code, and the
     /// program code must outlive any use of the returned instance).
+    ///
+    /// # Errors
+    ///
+    /// * When [`Component::deserialize_raw`] fails. Such as when fed malformed precompiled webassembly.
+    /// * When component instantiation fails.
+    /// * When the capsules fails to run `initialize_handler` or `report_resources`.
+    ///
+    /// # Panics
+    ///
+    /// * When called from a running state.
+    #[allow(unsafe_code)]
     pub unsafe fn start_raw(
         &mut self,
         wasm: core::ptr::NonNull<[u8]>,
@@ -214,15 +256,18 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
         };
 
         let mut store = Store::new(engine, store_data);
+        // SAFETY:
+        // * The requirement on code content is forwarded.
+        // * The requirement on code lifetime is satisfied by the type's unsafe invariant that
+        //   program is not mutated while running.
         let component = unsafe { Component::deserialize_raw(engine, wasm)? };
         let mut linker = Linker::<T>::new(engine);
         let mut instance = G::instantiate(&mut linker, &mut store, component)?;
 
-        instance.initialize_handler(&mut store).unwrap();
+        instance.initialize_handler(&mut store)?;
         self.paths = instance
             .report_resources(&mut store)
-            .map_err(|e| e.into())
-            .unwrap()
+            .map_err(|_e| wasmtime::Error::msg("`report_resources` failed in the capsule"))?
             .into_iter()
             .map(StringRecord)
             .collect();
@@ -246,7 +291,11 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     /// Provides mutable access to the dynamic program.
     ///
     /// Beware that the input to this function is what the later `unsafe` guarantee of
-    /// [Self::start_from_dynamic] is about.
+    /// [`Self::start_from_dynamic`] is about.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::require_stopped`].
     pub fn mutate_program(&mut self) -> Result<&mut Vec<u8>, StopFirst> {
         self.require_stopped()?;
 
@@ -258,10 +307,10 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
 #[derive(Debug)]
 pub struct StopFirst;
 
-/// FIXME: use trait function when the WithSortedOptions bound situation is fixed
+// FIXME: use trait function when the WithSortedOptions bound situation is fixed.
 mod disable_sort_options_bound {
-    use coap_message::MessageOption;
-    use coap_message::{Code, OptionNumber};
+    use coap_message::MessageOption as _;
+    use coap_message::{Code as _, OptionNumber as _};
 
     pub trait AbleToBeSetFromMessage: coap_message::MinimalWritableMessage {
         fn set_from_message2<M>(&mut self, msg: &M) -> Result<(), Self::UnionError>
@@ -281,9 +330,9 @@ mod disable_sort_options_bound {
     impl<T: coap_message::MinimalWritableMessage> AbleToBeSetFromMessage for T {}
 }
 
-use disable_sort_options_bound::AbleToBeSetFromMessage;
+use disable_sort_options_bound::AbleToBeSetFromMessage as _;
 
-impl<'w, T: 'static, G: PersistentCapsule<T>> Handler for WasmHandlerWrapped<'w, T, G> {
+impl<T: 'static, G: PersistentCapsule<T>> Handler for WasmHandlerWrapped<'_, T, G> {
     // request data is the message replied by the inner handler along it's code
     type RequestData = (u8, Vec<u8>);
 
@@ -313,9 +362,13 @@ impl<'w, T: 'static, G: PersistentCapsule<T>> Handler for WasmHandlerWrapped<'w,
                 reencoded.set_from_message2(request).unwrap();
                 let incoming_len = reencoded.finish();
 
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    reason = "incoming_len is necessarily < 1280, hence less than u32::MAX"
+                )]
                 instance
                     .coap_run(store, incoming_code, incoming_len as u32, buffer)
-                    .map_err(|e| e.into())
+                    .map_err(core::convert::Into::into)
             }
             _other => Err(CoAPError::service_unavailable()),
         }
@@ -360,7 +413,7 @@ impl Record for StringRecord {
     }
 }
 
-impl<'w, T: 'static, G: PersistentCapsule<T>> Reporting for WasmHandlerWrapped<'w, T, G> {
+impl<T: 'static, G: PersistentCapsule<T>> Reporting for WasmHandlerWrapped<'_, T, G> {
     type Record<'a>
         = StringRecord
     where

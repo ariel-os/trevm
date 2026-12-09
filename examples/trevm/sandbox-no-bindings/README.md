@@ -27,7 +27,7 @@ Look [here](https://ariel-os.github.io/ariel-os/dev/docs/book/networking.html) f
 
 ```sh
 # Example for running on the RP Pico 2 W using wifi
-CONFIG_WIFI_NETWORK=... CONFIG_WIFI_PASSWORD=... laze build -b rpi-pico-2-w -s wifi-cyw43 -s coap-server-config-unprotected run
+CONFIG_WIFI_NETWORK=... CONFIG_WIFI_PASSWORD=... laze build -b rpi-pico2-w -s wifi-cyw43 -s coap-server-config-unprotected run
 ```
 
 Once the server is set-up, in another terminal, you can send request by using

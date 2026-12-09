@@ -12,7 +12,6 @@ members = [
 exclude = ["build/", "payloads/"]
 
 [workspace.package]
-version = "0.1.0"
 edition = "2024"
 rust-version = "1.95.0"
 license = "MIT OR Apache-2.0"
@@ -25,15 +24,12 @@ ariel-os-boards = { path = "build/imports/ariel-os/src/ariel-os-boards", default
 
 ariel-os-bindings = { path = "src/ariel-os-bindings/" }
 
-ariel-os-coap = { path = "build/imports/ariel-os/src/ariel-os-coap", default-features = false }
 ariel-os-embassy = { path = "build/imports/ariel-os/src/ariel-os-embassy", default-features = false }
 ariel-os-hal = { path = "build/imports/ariel-os/src/ariel-os-hal", default-features = false }
 ariel-os-log = { path = "build/imports/ariel-os/src/ariel-os-log", default-features = false }
 ariel-os-random = { path = "build/imports/ariel-os/src/ariel-os-random", default-features = false }
 ariel-os-sensors = { path = "build/imports/ariel-os/src/ariel-os-sensors", default-features = false }
 ariel-os-sensors-registry = { path = "build/imports/ariel-os/src/ariel-os-sensors-registry", default-features = false }
-
-embassy-futures = { version = "0.1.1", default-features = false }
 
 rand_core = { version = " 0.6.4", default-features = false }
 
@@ -42,8 +38,30 @@ trevm = { path = "src/trevm" }
 
 trouble-host = { version = "0.5.0" }
 
-wasmtime = { version = "48", default-features = false }
+wasmtime = { version = "=48.0.10", default-features = false }
+
 [workspace.lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = [
-  'cfg(context, values(any()))',
-] }
+# rustc lints are documented here: https://doc.rust-lang.org/rustc/lints/listing/index.html
+private_interfaces = "deny"
+private_bounds = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+# ... until we figure out a way to generate a list of all used cfg variables
+# across build configurations ...
+unexpected_cfgs = "allow"
+# When writing code, explicitly opt-out per module by adding `#[expect(unsafe_code)]`
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# Clippy lints are documented here: https://rust-lang.github.io/rust-clippy/master/index.html
+doc_paragraphs_missing_punctuation = "warn"
+indexing_slicing = "deny"
+missing_safety_doc = { level = "warn" }
+pedantic = { level = "warn", priority = -1 }
+too_long_first_doc_paragraph = "warn"
+too_many_lines = "allow"
+unused_result_ok = "deny"
+unused_trait_names = "warn"
+undocumented_unsafe_blocks = "warn"
+used_underscore_items = "allow"

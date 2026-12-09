@@ -72,7 +72,6 @@ impl Host for ArielOSHost {
                         sensor.display_name(),
                         sensor.categories()
                     );
-                    continue;
                 }
                 Ok(samples) => match label {
                     Some(label) => {
@@ -82,7 +81,7 @@ impl Host for ArielOSHost {
                             results.push((
                                 comp_sensor::Sample::from(sample),
                                 comp_sensor::Channel::from(reading_channel),
-                            ))
+                            ));
                         }
                     }
                     None => {
@@ -90,7 +89,7 @@ impl Host for ArielOSHost {
                             results.push((
                                 comp_sensor::Sample::from(sample),
                                 comp_sensor::Channel::from(reading_channel),
-                            ))
+                            ));
                         }
                     }
                 },
@@ -115,7 +114,6 @@ impl Host for ArielOSHost {
                         sensor.display_name(),
                         sensor.categories()
                     );
-                    continue;
                 }
                 Ok(samples) => match label {
                     Some(label) => {
@@ -125,7 +123,7 @@ impl Host for ArielOSHost {
                             results.push((
                                 comp_sensor::Sample::from(sample),
                                 comp_sensor::Channel::from(reading_channel),
-                            ))
+                            ));
                         }
                     }
                     None => {
@@ -133,7 +131,7 @@ impl Host for ArielOSHost {
                             results.push((
                                 comp_sensor::Sample::from(sample),
                                 comp_sensor::Channel::from(reading_channel),
-                            ))
+                            ));
                         }
                     }
                 },
@@ -200,7 +198,7 @@ impl From<comp_sensor::Category> for Category {
             comp_sensor::Category::Color => Category::Color,
             comp_sensor::Category::Gnss => Category::Gnss,
             comp_sensor::Category::Gyroscope => Category::Gyroscope,
-            comp_sensor::Category::RelativeHumidity => Category::Gyroscope,
+            comp_sensor::Category::RelativeHumidity => Category::RelativeHumidity,
             comp_sensor::Category::RelativeHumidityTemperature => {
                 Category::RelativeHumidityTemperature
             }
