@@ -41,15 +41,17 @@ pub struct ArielOSHost {
 
 impl ArielOSHost {
     #[cfg(feature = "resource-limiting")]
+    #[allow(clippy::must_use_candidate)]
     pub fn new(limiter: Box<dyn ResourceLimiter>) -> Self {
         Self {
-            limiter: limiter,
+            limiter,
             ..Self::default()
         }
     }
 }
 
 impl Default for ArielOSHost {
+    #[allow(clippy::derivable_impls)]
     fn default() -> Self {
         Self {
             #[cfg(feature = "rng")]

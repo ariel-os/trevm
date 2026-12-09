@@ -1,6 +1,6 @@
 use wasmtime::ResourceLimiter;
 
-/// The DefaultResourceLimiter does not limit resource consumption by a capsule, but simply allows any
+/// The `DefaultResourceLimiter` does not limit resource consumption by a capsule, but simply allows any
 /// request.
 pub struct DefaultResourceLimiter;
 

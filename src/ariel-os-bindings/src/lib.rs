@@ -1,7 +1,8 @@
 #![no_std]
-extern crate alloc;
-
 pub mod wasm;
+
+#[cfg(feature = "resource-limiting")]
+extern crate alloc;
 
 // Required by wasmtime
 // After Wasmtime 48, the TLS size changed
