@@ -18,4 +18,3 @@ wasmtime = { workspace = true, default-features = false, features = [
 ] }
 
 [lints]
-workspace = true

@@ -22,4 +22,3 @@ wasmtime = { workspace = true, default-features = false, features = [
 rand_core = { workspace = true }
 
 [lints]
-workspace = true
