@@ -1,6 +1,9 @@
 #![no_std]
 pub mod wasm;
 
+#[cfg(feature = "resource-limiting")]
+extern crate alloc;
+
 // Required by wasmtime
 // After Wasmtime 48, the TLS size changed
 static mut TLS_PTR: [*mut u8; 2] = [core::ptr::null_mut(); 2];

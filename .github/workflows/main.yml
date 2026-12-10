@@ -50,7 +50,7 @@ jobs:
             -p trevm \
             -p sure-vm \
             --lib \
-            --features 'defmt,log,ariel-os-log/defmt,rng,time,gpio,sensors-async' \
+            --features 'defmt,log,ariel-os-log/defmt,rng,time,gpio,sensors-async,resource-limiting' \
             -- --deny warnings
 
   lint-rustfmt:
