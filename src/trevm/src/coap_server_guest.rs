@@ -199,7 +199,11 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     {
         // Deserialized before the store data is taken, so a failure leaves the handler unchanged.
         let component = unsafe { Component::deserialize_raw(engine, wasm)? };
-        let mut store = Store::new(engine, self.take_store_data());
+        let mut store = Store::new(
+            engine,
+            self.take_store_data()
+                .expect("handler must be stopped before starting an ephemeral capsule"),
+        );
         let mut linker = Linker::<T>::new(engine);
 
         let result = G::instantiate(&mut linker, &mut store, component)
@@ -241,7 +245,11 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
     {
         // Deserialized before the store data is taken, so a failure leaves the handler unchanged.
         let component = unsafe { Component::deserialize_raw(engine, wasm)? };
-        let mut store = Store::new(engine, self.take_store_data());
+        let mut store = Store::new(
+            engine,
+            self.take_store_data()
+                .expect("handler must be stopped before starting a persistent capsule"),
+        );
 
         match Self::instantiate_persistent(&mut store, component) {
             Ok((instance, paths)) => {
@@ -282,17 +290,13 @@ impl<T: 'static, G: CanInstantiate<T>> WasmHandler<T, G> {
 
     /// Takes the store data out of a stopped handler, leaving it `Taken` until a new state is set.
     ///
-    /// # Panics
-    ///
-    /// If the handler is not stopped.
-    fn take_store_data(&mut self) -> T {
+    /// Returns `None` if the handler is not stopped.
+    fn take_store_data(&mut self) -> Option<T> {
         match core::mem::replace(&mut self.state, WasmHandlerState::Taken) {
-            WasmHandlerState::NotRunning { store_data } => store_data,
+            WasmHandlerState::NotRunning { store_data } => Some(store_data),
             other => {
-                // Put back, so a running capsule is left intact.
                 self.state = other;
-                // FIXME: Just provide a .stop() here and run that before.
-                panic!("Starting from non-stopped state.");
+                None
             }
         }
     }
